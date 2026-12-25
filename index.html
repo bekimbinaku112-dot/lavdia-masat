@@ -308,6 +308,7 @@ $('#lang').innerHTML=Object.entries(L).map(([k,v])=>`<option value="${k}">${v.la
 $('#lang').addEventListener('change',e=>{const keep=[...app.querySelectorAll('input:not([type=checkbox])')].map(i=>[i.id,i.value]);S.l=e.target.value;render(false);keep.forEach(([i,v])=>{const x=document.getElementById(i);if(x)x.value=v})});
 const start=d=>{let o=d;if(!o?.l)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
  if(o?.v){S={...fresh(),...o};if(!d?.l)S.step=0}
+ if(qs.get('o'))S.order=qs.get('o');if(qs.get('n')&&!S.name)S.name=qs.get('n');
  const want=qs.get('l')||S.l||(navigator.languages||[]).map(x=>x.slice(0,2)).find(x=>L[x])||'en';S.l=L[want]?want:'en';render()};
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
