@@ -13,16 +13,20 @@ const PRE={f:0,l:90,b:180,r:270,q:45};
 /* ---------- Zeri: MP3 lokale nese ka, perndryshe zeri i pajisjes, vetem ne gjuhen e sakte ---------- */
 class Voice{
  constructor(){this.on=false;this.vol=1;this.rate=.92;this.man={};this.tok=0;try{const p=JSON.parse(localStorage.getItem('lc-voice'));if(p){this.on=!!p.on;this.vol=p.vol??1}}catch{}
-  fetch(new URL('audio-manifest.json',base)).then(r=>r.json()).then(j=>this.man=j).catch(()=>{});this.ss=window.speechSynthesis;this.ss?.getVoices()}
+  fetch(new URL('audio-manifest.json',base)).then(r=>r.json()).then(j=>this.man=j).catch(()=>{}).then(()=>window.LC3D?.id&&window.LC3D.draw());this.ss=window.speechSynthesis;this.ss?.getVoices();this.ss?.addEventListener?.('voiceschanged',()=>window.LC3D?.id&&window.LC3D.draw());this.el=new Audio();this.el.preload='auto'}
  keep(){try{localStorage.setItem('lc-voice',JSON.stringify({on:this.on,vol:this.vol}))}catch{}}
  pick(l){const v=(this.ss?.getVoices()||[]).filter(x=>x.lang.toLowerCase().replace('_','-').split('-')[0]==l);const fem=/female|woman|anna|petra|helena|katja|hedda|vicki|amelie|audrey|marie|denise|hortense|julie|alice|elsa|isabella|federica|samantha|karen|moira|serena|zira|aria|jenny|sonia|libby|anila|google/i,male=/\bmale\b|daniel|david|mark|george|stefan|thomas|paul|luca|cosimo|diego|ilir/i;
   return v.find(x=>fem.test(x.name)&&/natural|enhanced|premium|online/i.test(x.name))||v.find(x=>fem.test(x.name))||v.find(x=>!male.test(x.name))||v[0]}
- has(l,id){return !!(this.man[l]?.includes(id)||this.pick(l))}
- stop(){this.tok++;this.ss?.cancel();if(this.a){this.a.pause();this.a=null}}
- pause(){this.a?this.a.pause():this.ss?.pause()} resume(){this.a?this.a.play().catch(()=>{}):this.ss?.resume()}
+ has(l,id){return !!(this.man[l]?.[id]||this.pick(l))}
+ /* iPhone: tingulli lejohet vetem pasi luhet nje here brenda nje prekjeje */
+ unlock(){if(this.un)return;this.un=1;this.el.src='data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQgAAAAAAAAAAAAAAA==';this.el.play().catch(()=>{})}
+ /* nje pakete per gjuhe, shkarkohet vetem kur zeri eshte ndezur */
+ pack(l){this.pk??={};return this.pk[l]??=fetch(new URL(`zeri-${l}.bin`,base)).then(r=>{if(!r.ok)throw Error('audio');return r.blob()}).catch(e=>{delete this.pk[l];throw e})}
+ stop(){this.held=false;this.tok++;this.ss?.cancel();if(this.a){this.a.onended=this.a.onerror=null;this.a.pause();this.a=null}}
+ pause(){this.held=true;this.a?this.a.pause():this.ss?.pause()} resume(){this.held=false;this.a?this.a.play().catch(()=>{}):this.ss?.resume()}
  say(l,id,text){this.stop();if(!this.on||!text)return Promise.resolve();const me=this.tok;
-  return new Promise(ok=>{const end=()=>ok();const lim=setTimeout(end,3000+text.length*110/this.rate);const fin=()=>{clearTimeout(lim);end()};
-   if(this.man[l]?.includes(id)){const a=this.a=new Audio(new URL(`audio/${l}/${id}.mp3`,base));a.volume=this.vol;a.onended=a.onerror=fin;a.play().catch(fin);return}
+  return new Promise(ok=>{const end=()=>ok();const lim=setTimeout(end,9000+text.length*110/this.rate);const fin=()=>{clearTimeout(lim);end()};
+   const p=this.man[l]?.[id];if(p){this.pack(l).then(b=>{if(me!=this.tok)return fin();const a=this.a=this.el;if(this.url)URL.revokeObjectURL(this.url);a.src=this.url=URL.createObjectURL(b.slice(p[0],p[0]+p[1],'audio/mpeg'));a.dataset.f=l+'/'+id;a.volume=this.vol;a.onended=a.onerror=fin;if(this.held)return;return a.play()}).catch(e=>{if(e.name!='AbortError')fin()});return}
    const v=this.pick(l);if(!v)return fin();const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.rate=this.rate;u.pitch=1.04;u.volume=this.vol;u.onend=u.onerror=fin;if(me==this.tok)this.ss.speak(u)})}
 }
 
@@ -47,10 +51,10 @@ class Tape{
 class Studio{
  constructor(){this.v=new Voice();this.lang='sq';this.id=null;this.stage=0;this.playing=false;this.speed=1;this.mode='ok';this.wait=30;this.hands=false;this.t=0;this.run=0;this.dirty=2;this.ui()}
  tx(){return ST[this.lang]}
- ui(){const e=this.el=document.createElement('div');e.className='s3';e.innerHTML=`<div class="s3v" tabindex="0"><p class="s3l"><span></span><i></i></p><p class="s3t" aria-live="polite"></p><div class="s3c" role="status" hidden></div></div><div class="s3p"></div><div class="s3b"></div><div class="s3k"></div>`;this.ex=document.createElement("div");this.ex.className="s3m";
+ ui(){const e=this.el=document.createElement('div');e.className='s3';e.innerHTML=`<div class="s3v" tabindex="0"><p class="s3l"><span></span><i></i></p><p class="s3t" aria-live="polite"></p><div class="s3c" role="status" hidden></div><button type="button" class="s3h" data-s="voice"></button></div><div class="s3p"></div><div class="s3b"></div><div class="s3k"></div>`;this.ex=document.createElement("div");this.ex.className="s3m";
   this.box=e.querySelector('.s3v');this.box.addEventListener('keydown',x=>{const k={ArrowLeft:[-15,0],ArrowRight:[15,0],ArrowUp:[0,-6],ArrowDown:[0,6]}[x.key];if(k){x.preventDefault();this.user();this.goal={...this.now(),yaw:this.now().yaw+k[0],pol:this.now().pol+k[1]};this.wake()}if(x.key=='+'||x.key=='-'){this.user();const n=this.now();this.goal={...n,d:n.d*(x.key=='+'?.85:1.18)};this.wake()}});
-  for(const e of[this.el,this.ex])e.addEventListener('click',x=>{const b=x.target.closest('button');if(b){x.preventDefault();this.cmd(b.dataset.s,b)}});
-  this.ex.addEventListener('change',x=>{const t=x.target;if(t.dataset.s=='wait')this.wait=+t.value;if(t.dataset.s=='vol'){this.v.vol=+t.value;this.v.keep()}if(t.dataset.s=='rate')this.v.rate=+t.value;if(t.dataset.s=='level'){this.level=t.checked;this.guide();this.wake()}if(t.dataset.s=='hands'){this.hands=t.checked;if(this.hands){this.el.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});this.v.on=true;this.v.keep();this.play(0)}this.draw()}x.stopPropagation()});
+  for(const e of[this.el,this.ex])e.addEventListener('click',x=>{const b=x.target.closest('button');if(b){x.preventDefault();this.v.unlock();this.cmd(b.dataset.s,b)}});
+  this.ex.addEventListener('change',x=>{const t=x.target;if(t.dataset.s=='wait')this.wait=+t.value;if(t.dataset.s=='vol'){this.v.vol=this.v.el.volume=+t.value;this.v.keep()}if(t.dataset.s=='rate')this.v.rate=+t.value;if(t.dataset.s=='level'){this.level=t.checked;this.guide();this.wake()}if(t.dataset.s=='hands'){this.v.unlock();this.hands=t.checked;if(this.hands){this.el.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});this.v.on=true;this.v.keep();this.play(0)}this.draw()}x.stopPropagation()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)this.pause()})}
  async init(){if(this.ready)return this.ready;return this.ready=(async()=>{
   const c=document.createElement('canvas');const gl=c.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});if(!gl)throw Error('webgl');
@@ -96,7 +100,7 @@ class Studio{
  lines(){const t=this.tx(),m=L[this.lang].m[this.id];return this.id=='bust'?t.bust:[L[this.lang].prep[4][1],m[1],'','',m[2]]}
  cap(s){const p=this.el.querySelector('.s3t'),t=this.tx();if(s!=null){p.textContent=s;return}p.textContent=this.stage<6?t.st[this.stage]:''}
  async play(from=0,silent){if(!this.S||!this.id)return;const me=++this.run;this.v.stop();clearInterval(this.ct);this.box.querySelector('.s3c').hidden=true;this.mode='ok';this.tone();this.tape.set(this.path());this.playing=true;this.follow=true;this.free=false;this.draw();
-  const c=CFG[this.id],ln=this.lines(),alive=()=>me==this.run,say=i=>silent?Promise.resolve():this.v.say(this.lang,this.id=='bust'?'bust-'+i:this.id+(i==4?'-kujdes':''),ln[i]);
+  const c=CFG[this.id],ln=this.lines(),alive=()=>me==this.run,say=i=>silent||!ln[i]?Promise.resolve():this.v.say(this.lang,this.id=='bust'?'bust-'+i:i==0?'posture':this.id+(i==4?'-kujdes':''),ln[i]);
   const st=i=>{this.stage=i;this.cap();this.draw()};
   if(from<=0){st(0);this.tape.show(0);this.ends(false);this.band.value.z=0;this.pulse.visible=false;this.look({yaw:c.ring?0:c.yaw>90?180:18,pol:86,d:400*Math.max(1,this.fit*.62),y:84,x:0});await Promise.all([this.tick(2.2),this.id=='bust'||this.hands?say(0):0]);if(!alive())return}
   let sp;
@@ -117,7 +121,7 @@ class Studio{
   const an=(a,b,s)=>{this.playing=true;return this.tick(s,k=>{const e=k*k*(3-2*k);this.tape.mix(a,b,e);this.tape.show(1);this.ends(true)}).then(()=>{if(me==this.run)this.playing=false})};
   if(k=='ok'){this.mode='ok';this.draw();this.tape.set(ok);this.tape.show(1);this.ends(true);this.tone('ok');this.cap('✓ '+t.good);this.look(this.view());this.v.say(this.lang,'good',t.good);return this.wake(2)}
   const msg=k=='shift'?t[c.shift]:k=='diag'&&c.half?t.adiag:t[k];this.mode=k;this.draw();this.level=true;this.guide();this.look(this.view(c.half?c.yaw:k=='diag'?90:k=='loose'?35:12));await an(ok,this.path(k),.9);if(me!=this.run)return;this.tone('bad');this.cap('✕ '+msg);this.wake(2);
-  await Promise.all([this.v.say(this.lang,k,msg),new Promise(r=>setTimeout(r,2600))]);if(me!=this.run)return;this.tone('ok');await an(this.path(k),ok,1.4);if(me!=this.run)return;this.level=false;this.guide();this.mode='ok';this.cap('✓ '+t.good);this.draw();this.wake(2)}
+  await Promise.all([this.v.say(this.lang,k=='shift'?c.shift:k=='diag'&&c.half?'adiag':k,msg),new Promise(r=>setTimeout(r,2600))]);if(me!=this.run)return;this.tone('ok');await an(this.path(k),ok,1.4);if(me!=this.run)return;this.level=false;this.guide();this.mode='ok';this.cap('✓ '+t.good);this.draw();this.wake(2)}
  cmd(s,b){if(s in PRE){this.follow=false;this.look(this.view(PRE[s]));return}
   if(!this.S&&s!='voice')return;
   ({reset:()=>{this.follow=true;this.free=false;this.look(this.view())},play:()=>this.hold?this.resume():this.playing?this.pause():this.play(0),replay:()=>{this.hold=false;this.play(0)},slow:()=>{this.speed=this.speed==1?.5:1;this.draw()},
@@ -130,6 +134,7 @@ class Studio{
   const foc=document.activeElement?.dataset?.s;
   this.el.querySelector('.s3p').innerHTML=Object.keys(PRE).map(k=>`<button type="button" data-s="${k}">${t[k]}</button>`).join('');
   this.el.querySelector('.s3b').innerHTML=I('prev',sv('<path d="M15 5l-7 7 7 7"/>'),t.prev)+I('play',this.playing?sv('<path d="M8 5v14M16 5v14"/>'):sv('<path d="M8 5l11 7-11 7z"/>'),this.playing?t.pause:t.play)+I('next',sv('<path d="M9 5l7 7-7 7"/>'),t.next)+I('replay',sv('<path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5"/>'),t.replay)+I('slow','½×',t.slow,this.speed<1)+I('voice',sv(this.v.on?'<path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>':'<path d="M4 9.500v5h3.500L12 18.500V5.500L7.500 9.500zM16 10l5 5M21 10l-5 5"/>'),t.voice,this.v.on)+I('reset',sv('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'),t.reset)+I('full',sv('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),t.full);
+  const hb=this.el.querySelector('.s3h');hb.textContent=t.hear;hb.hidden=this.v.on;
   const nv=this.v.on&&!this.v.has(this.lang,this.id=='bust'?'bust-1':this.id);
   const kk=this.el.querySelector('.s3k');kk.hidden=!c.ring;kk.innerHTML=c.ring?`<button type="button" class="g" data-s="ok" aria-label="${t.ok}" aria-pressed="${this.mode=='ok'}">✓ ${t.ch.ok}</button>`+['diag','shift','loose'].map(k=>`<button type="button" class="r" data-s="${k}" aria-label="${t.bad}: ${t.ch[k=='shift'?c.shift:k]}" aria-pressed="${this.mode==k}">✕ ${t.ch[k=='shift'?c.shift:k]}</button>`).join(''):'';
   this.ex.innerHTML=(nv?`<p class="s3n">${t.novoice}</p>`:'')+
